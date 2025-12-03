@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <title>Presenze Mensili Dipendenti - Approvazioni e Blocco Giorni</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+    h1 {
+      margin-bottom: 10px;
+    }
+    .controls {
+      margin-bottom: 15px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    label {
+      font-weight: bold;
+      margin-right: 5px;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      display: block;
+      margin-top: 10px;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 4px;
+      text-align: center;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    th:first-child, td:first-child {
+      position: sticky;
+      left: 0;
+      background: #f7f7f7;
+      z-index: 1;
+    }
+    th {
+      background-color: #f0f0f0;
+    }
+    select.presenza-select, select.approv-select {
+      font-size: 10px;
+      padding: 1px;
+      margin: 1px 0;
+      max-width: 80px;
+    }
+    .slot-label {
+      font-size: 9px;
+      display: inline-block;
+      margin-right: 2px;
+    }
+    .approv-label {
+      font-size: 9px;
+      display: inline-block;
+      margin-right: 2px;
+      margin-top: 2px;
+    }
+    .buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .buttons button {
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+    .info {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #555;
+    }
+    .festivo {
+      background-color: #ffe0e0;
+      font-weight: bold;
+    }
+    .weekend {
+      background-color: #e0e0ff;
+      font-weight: bold;
+    }
+    #loginSection {
+      border: 1px solid #ccc;
+      padding: 15px;
+      max-width: 350px;
+      border-radius: 6px;
+      margin-bottom: 20px;
+    }
+    #loginSection input {
+      margin: 5px 0;
+      width: 100%;
+      padding: 6px;
+      box-sizing: border-box;
+    }
+    #loginSection button {
+      margin-top: 10px;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+    #loginError {
+      color: red;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    #userInfoBar {
+      margin-bottom: 10px;
+      padding: 8px;
+      background: #f0f7ff;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    #userInfoBar button {
+      float: right;
+    }
+    #dashboard {
+      margin: 10px 0;
+      padding: 8px;
+      background: #f9f9f9;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    .stato-mese {
+      font-weight: bold;
+    }
+    .stato-compilazione {
+      color: #0a7;
+    }
+    .stato-approvato {
+      color: #c00;
+    }
+    .critic-day {
+      background-color: #ffe4b3;
+    }
+    #statoControls {
+      margin-top: 5px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      font-size: 12px;
+    }
+    #storicoSection {
+      margin-top: 20px;
+      padding: 10px;
+      border: 1px dashed #ccc;
+      border-radius: 4px;
+    }
+    #storicoSection h2 {
+      margin-top: 0;
+    }
+    #storicoSection select {
+      margin-left: 5px;
+    }
+    .btn-approva-mese {
+      font-size: 10px;
+      padding: 2px 6px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h1>Gestione Presenze Mensili</h1>
+
+  <!-- SEZIONE LOGIN -->
+  <div id="loginSection">
+    <h2>Accesso</h2>
+    <label for="username">Utente:</label>
+    <input type="text" id="username" placeholder="es. responsabile, mario, luigi">
+    <label for="password">Password:</label>
+    <input type="password" id="password" placeholder="Password">
+    <button id="loginBtn">Entra</button>
+    <div id="loginError"></div>
+    <div class="info">
+      <strong>Esempi credenziali (modificabili nel codice):</strong><br>
+      Responsabile: utente <code>responsabile</code>, password <code>admin123</code><br>
+      Dipendenti: <code>mario</code> (mario123), <code>luigi</code> (luigi123), <code>anna</code> (anna123), <code>carla</code> (carla123)
+    </div>
+  </div>
+
+  <!-- SEZIONE APPLICAZIONE -->
+  <div id="appSection" style="display:none;">
+    <div id="userInfoBar">
+      Accesso come: <span id="userRoleLabel"></span> - <span id="userNameLabel"></span>
+      <button id="logoutBtn">Logout</button>
+      <div style="clear:both;"></div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="dashboard"></div>
+
+    <!-- SEZIONE MESE / STATO -->
+    <div class="controls">
+      <div>
+        <label for="month">Mese:</label>
+        <select id="month">
+          <option value="0">Gennaio</option>
+          <option value="1">Febbraio</option>
+          <option value="2">Marzo</option>
+          <option value="3">Aprile</option>
+          <option value="4">Maggio</option>
+          <option value="5">Giugno</option>
+          <option value="6">Luglio</option>
+          <option value="7">Agosto</option>
+          <option value="8">Settembre</option>
+          <option value="9">Ottobre</option>
+          <option value="10">Novembre</option>
+          <option value="11">Dicembre</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="year">Anno:</label>
+        <input type="number" id="year" min="2000" max="2100" />
+      </div>
+
+      <button id="loadMonth">Carica mese</button>
+
+      <div>
+        Stato mese:
+        <span id="statoMeseLabel" class="stato-mese"></span>
+      </div>
+    </div>
+
+    <!-- Controlli stato mese (solo responsabile) -->
+    <div id="statoControls" style="display:none;">
+      <span><strong>Gestione stato mese (solo responsabile):</strong></span>
+      <button id="setCompilazioneBtn">Imposta in compilazione</button>
+      <button id="setApprovatoBtn">Approva mese (blocca modifiche)</button>
+    </div>
+
+    <table id="presenzeTable"></table>
+
+    <div class="buttons">
+      <button id="saveData">Salva presenze</button>
+      <button id="clearData">Pulisci mese</button>
+    </div>
+
+    <div class="info">
+      <strong>Legenda:</strong><br>
+      - Ogni giorno lavorativo ha due mezze giornate: <em>Mattina</em> e <em>Pomeriggio</em> (il venerdì solo mattina).<br>
+      - Per ogni mezza giornata puoi scegliere: <strong>Ufficio</strong>, <strong>Smart</strong>, <strong>Ferie</strong> oppure vuoto.<br>
+      - Per ogni giorno il responsabile può mettere una sigla di approvazione: <strong>✓</strong> oppure <strong>X</strong>.<br>
+      - Se il responsabile mette ✓ su un giorno, il dipendente NON può più modificare quella giornata.<br>
+      - Se il responsabile mette X o lascia vuoto, il dipendente può ancora modificare la giornata.<br>
+      - Nel riepilogo, per ogni dipendente appare anche una sigla di approvazione del mese (✓ / X) e un pulsante per approvare tutto il mese con un clic.<br>
+      - Sabato, domenica e festivi sono bloccati.<br>
+      - I dati vengono salvati nel browser (localStorage) in base a mese e anno.
+    </div>
+
+    <div id="riepilogoDipendenti" style="margin-top:15px;"></div>
+    
+
+    <!-- STORICO DIPENDENTE -->
+    <div id="storicoSection">
+      <h2>Storico dipendente</h2>
+      <div>
+        <label for="storicoDipSelect">Dipendente:</label>
+        <select id="storicoDipSelect"></select>
+        <button id="mostraStoricoBtn">Mostra storico</button>
+      </div>
+      <div id="storicoTable" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <script>
+    // DIPENDENTI
+    const dipendenti = [
+      "Mario Rossi",
+      "Luigi Bianchi",
+      "Anna Verdi",
+      "Carla Neri"
+    ];
+
+    // UTENTI / CREDENZIALI
+    const utenti = [
+      { username: "responsabile", password: "admin123", role: "responsabile" },
+      { username: "mario", password: "mario123", role: "dipendente", dipIndex: 0 },
+      { username: "luigi", password: "luigi123", role: "dipendente", dipIndex: 1 },
+      { username: "anna", password: "anna123", role: "dipendente", dipIndex: 2 },
+      { username: "carla", password: "carla123", role: "dipendente", dipIndex: 3 }
+    ];
+
+    // FESTIVI (YYYY-MM-DD)
+    const giorniFestivi = [
+      "2025-01-01",
+      "2025-01-06",
+      "2025-04-21",
+      "2025-04-25",
+      "2025-05-01",
+      "2025-06-02",
+      "2025-08-15",
+      "2025-11-01",
+      "2025-12-08",
+      "2025-12-25",
+      "2025-12-26"
+    ];
+
+    const STATO_COMPILAZIONE = 'compilazione';
+    const STATO_APPROVATO = 'approvato';
+
+    let currentUser = null;
+
+    const loginSection = document.getElementById('loginSection');
+    const appSection = document.getElementById('appSection');
+    const loginBtn = document.getElementById('loginBtn');
+    const loginError = document.getElementById('loginError');
+    const usernameInput = document.getElementById('username');
+    const passwordInput = document.getElementById('password');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const userRoleLabel = document.getElementById('userRoleLabel');
+    const userNameLabel = document.getElementById('userNameLabel');
+
+    const dashboardDiv = document.getElementById('dashboard');
+
+    const monthSelect = document.getElementById('month');
+    const yearInput = document.getElementById('year');
+    const loadMonthBtn = document.getElementById('loadMonth');
+    const saveDataBtn = document.getElementById('saveData');
+    const clearDataBtn = document.getElementById('clearData');
+    const table = document.getElementById('presenzeTable');
+
+    const statoMeseLabel = document.getElementById('statoMeseLabel');
+    const statoControls = document.getElementById('statoControls');
+    const setCompilazioneBtn = document.getElementById('setCompilazioneBtn');
+    const setApprovatoBtn = document.getElementById('setApprovatoBtn');
+
+    const storicoDipSelect = document.getElementById('storicoDipSelect');
+    const mostraStoricoBtn = document.getElementById('mostraStoricoBtn');
+    const storicoTableDiv = document.getElementById('storicoTable');
+
+    // LOGIN
+    loginBtn.addEventListener('click', doLogin);
+    passwordInput.addEventListener('keypress', e => {
+      if (e.key === 'Enter') doLogin();
+    });
+
+    function doLogin() {
+      const user = usernameInput.value.trim();
+      const pass = passwordInput.value;
+      const found = utenti.find(u => u.username === user && u.password === pass);
+      if (!found) {
+        loginError.textContent = "Credenziali non valide.";
+        return;
+      }
+      currentUser = found;
+      loginError.textContent = "";
+      usernameInput.value = "";
+      passwordInput.value = "";
+
+      loginSection.style.display = 'none';
+      appSection.style.display = 'block';
+
+      userRoleLabel.textContent = currentUser.role === 'responsabile' ? "Responsabile" : "Dipendente";
+      if (currentUser.role === 'dipendente') {
+        const nome = dipendenti[currentUser.dipIndex] || "";
+        userNameLabel.textContent = nome + " (utente: " + currentUser.username + ")";
+      } else {
+        userNameLabel.textContent = "utente: " + currentUser.username;
+      }
+
+      statoControls.style.display = currentUser.role === 'responsabile' ? 'flex' : 'none';
+
+      initStoricoSelect();
+
+      const today = new Date();
+      monthSelect.value = today.getMonth();
+      yearInput.value = today.getFullYear();
+
+      generateTable();
+      loadData();
+      updateStatoMeseLabel();
+      updateDashboard();
+      applyPerDayLocking();
+    }
+
+    logoutBtn.addEventListener('click', () => {
+      currentUser = null;
+      appSection.style.display = 'none';
+      loginSection.style.display = 'block';
+      loginError.textContent = "";
+      table.innerHTML = "";
+      document.getElementById('riepilogoDipendenti').innerHTML = "";
+      document.getElementById('riepilogoResponsabile').innerHTML = "";
+      dashboardDiv.innerHTML = "";
+      storicoTableDiv.innerHTML = "";
+    });
+
+    // CONTROLLI MESE
+    loadMonthBtn.addEventListener('click', () => {
+      if (!currentUser) return;
+      generateTable();
+      loadData();
+      updateStatoMeseLabel();
+      updateDashboard();
+      applyPerDayLocking();
+    });
+
+    saveDataBtn.addEventListener('click', () => {
+      if (!currentUser) return;
+      if (isEditingDisabledForCurrentUser()) {
+        alert('Mese approvato: modifiche non consentite.');
+        return;
+      }
+      const data = collectDataFromTable();
+      const key = getStorageKeyPresenze();
+      localStorage.setItem(key, JSON.stringify(data));
+      alert('Presenze salvate per ' + key);
+      updateDashboard();
+    });
+
+    clearDataBtn.addEventListener('click', () => {
+      if (!currentUser) return;
+      if (isEditingDisabledForCurrentUser()) {
+        alert('Mese approvato: modifiche non consentite.');
+        return;
+      }
+      const key = getStorageKeyPresenze();
+      if (confirm('Sei sicuro di voler cancellare i dati per ' + key + '?')) {
+        localStorage.removeItem(key);
+        generateTable();
+        alert('Dati cancellati per ' + key);
+        updateDashboard();
+        applyPerDayLocking();
+      }
+    });
+
+    // STATO MESE
+    setCompilazioneBtn.addEventListener('click', () => {
+      if (!currentUser || currentUser.role !== 'responsabile') return;
+      setStatoMese(STATO_COMPILAZIONE);
+      generateTable();
+      loadData();
+      updateStatoMeseLabel();
+      updateDashboard();
+      applyPerDayLocking();
+    });
+
+    setApprovatoBtn.addEventListener('click', () => {
+      if (!currentUser || currentUser.role !== 'responsabile') return;
+      if (!confirm('Approvi il mese? Le modifiche verranno bloccate per tutti (finché non rimetti in compilazione).')) return;
+      setStatoMese(STATO_APPROVATO);
+      generateTable();
+      loadData();
+      updateStatoMeseLabel();
+      updateDashboard();
+      applyPerDayLocking();
+    });
+
+    function initStoricoSelect() {
+      storicoDipSelect.innerHTML = "";
+      if (currentUser.role === 'responsabile') {
+        dipendenti.forEach((nome, idx) => {
+          const opt = document.createElement('option');
+          opt.value = idx;
+          opt.textContent = nome;
+          storicoDipSelect.appendChild(opt);
+        });
+      } else if (currentUser.role === 'dipendente') {
+        const idx = currentUser.dipIndex;
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = dipendenti[idx] || ("Dipendente " + idx);
+        storicoDipSelect.appendChild(opt);
+        storicoDipSelect.disabled = true;
+      }
+    }
+
+    mostraStoricoBtn.addEventListener('click', () => {
+      if (!currentUser) return;
+      const idx = parseInt(storicoDipSelect.value, 10);
+      if (isNaN(idx)) return;
+      generaStoricoDipendente(idx);
+    });
+
+    function getDaysInMonth(month, year) {
+      return new Date(year, month + 1, 0).getDate();
+    }
+
+    function getStorageKeyPresenze() {
+      const m = parseInt(monthSelect.value, 10);
+      const y = parseInt(yearInput.value, 10);
+      return `presenze_${y}_${m + 1}`;
+    }
+
+    function getStorageKeyStato() {
+      const m = parseInt(monthSelect.value, 10);
+      const y = parseInt(yearInput.value, 10);
+      return `stato_${y}_${m + 1}`;
+    }
+
+    function getStatoMese() {
+      const key = getStorageKeyStato();
+      const val = localStorage.getItem(key);
+      if (val === STATO_APPROVATO || val === STATO_COMPILAZIONE) return val;
+      return STATO_COMPILAZIONE;
+    }
+
+    function setStatoMese(stato) {
+      const key = getStorageKeyStato();
+      localStorage.setItem(key, stato);
+    }
+
+    function updateStatoMeseLabel() {
+      const stato = getStatoMese();
+      statoMeseLabel.textContent = stato === STATO_APPROVATO ? 'APPROVATO' : 'IN COMPILAZIONE';
+      statoMeseLabel.className = 'stato-mese ' + (stato === STATO_APPROVATO ? 'stato-approvato' : 'stato-compilazione');
+      const editingDisabled = isEditingDisabledForCurrentUser();
+      saveDataBtn.disabled = editingDisabled;
+      clearDataBtn.disabled = editingDisabled;
+    }
+
+    function isEditingDisabledForCurrentUser() {
+      const stato = getStatoMese();
+      return stato === STATO_APPROVATO;
+    }
+
+    // GENERAZIONE TABELLA
+    function generateTable() {
+      if (!currentUser) return;
+
+      const m = parseInt(monthSelect.value, 10);
+      const y = parseInt(yearInput.value, 10);
+      if (isNaN(y)) {
+        alert('Inserisci un anno valido.');
+        return;
+      }
+
+      const days = getDaysInMonth(m, y);
+      table.innerHTML = '';
+
+      const thead = document.createElement('thead');
+      const headerRow = document.createElement('tr');
+
+      const thName = document.createElement('th');
+      thName.textContent = 'Dipendente';
+      headerRow.appendChild(thName);
+
+      for (let d = 1; d <= days; d++) {
+        const th = document.createElement('th');
+        th.textContent = d;
+        headerRow.appendChild(th);
+      }
+      thead.appendChild(headerRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+
+      let indiciDaMostrare = [];
+      if (currentUser.role === 'responsabile') {
+        indiciDaMostrare = dipendenti.map((_, idx) => idx);
+      } else if (currentUser.role === 'dipendente') {
+        if (typeof currentUser.dipIndex === 'number') {
+          indiciDaMostrare = [currentUser.dipIndex];
+        }
+      }
+
+      const editingDisabled = isEditingDisabledForCurrentUser();
+
+      indiciDaMostrare.forEach(idx => {
+        const nome = dipendenti[idx] || ("Dipendente " + idx);
+        const tr = document.createElement('tr');
+
+        const tdName = document.createElement('td');
+        tdName.textContent = nome;
+        tr.appendChild(tdName);
+
+        for (let d = 1; d <= days; d++) {
+          const td = document.createElement('td');
+          const date = new Date(y, m, d);
+          const dayOfWeek = date.getDay(); // 0=Dom, 1=Lun, ... 6=Sab
+          const isoDate = toIsoDate(y, m + 1, d);
+          const isFestivo = giorniFestivi.includes(isoDate);
+
+          if (isFestivo) {
+            td.textContent = "Festivo";
+            td.classList.add("festivo");
+          } else if (dayOfWeek === 6) {
+            td.textContent = "Sabato";
+            td.classList.add("weekend");
+          } else if (dayOfWeek === 0) {
+            td.textContent = "Domenica";
+            td.classList.add("weekend");
+          } else {
+            const isFriday = (dayOfWeek === 5);
+
+            // Mattina
+            const lblM = document.createElement('span');
+            lblM.className = 'slot-label';
+            lblM.textContent = 'M:';
+            const selM = document.createElement('select');
+            selM.className = 'presenza-select';
+            selM.dataset.dipIndex = idx;
+            selM.dataset.day = d;
+            selM.dataset.turno = 'M';
+            selM.disabled = editingDisabled;
+            ['','Ufficio','Smart','Ferie'].forEach(val => {
+              const opt = document.createElement('option');
+              opt.value = val;
+              opt.textContent = val;
+              selM.appendChild(opt);
+            });
+            selM.addEventListener('change', () => {
+              updateSummaries();
+              updateDashboard();
+            });
+
+            td.appendChild(lblM);
+            td.appendChild(selM);
+
+            if (!isFriday) {
+              // Pomeriggio
+              td.appendChild(document.createElement('br'));
+              const lblP = document.createElement('span');
+              lblP.className = 'slot-label';
+              lblP.textContent = 'P:';
+              const selP = document.createElement('select');
+              selP.className = 'presenza-select';
+              selP.dataset.dipIndex = idx;
+              selP.dataset.day = d;
+              selP.dataset.turno = 'P';
+              selP.disabled = editingDisabled;
+              ['','Ufficio','Smart','Ferie'].forEach(val => {
+                const opt = document.createElement('option');
+                opt.value = val;
+                opt.textContent = val;
+                selP.appendChild(opt);
+              });
+              selP.addEventListener('change', () => {
+                updateSummaries();
+                updateDashboard();
+              });
+
+              td.appendChild(lblP);
+              td.appendChild(selP);
+            }
+
+            // Approvazione giorno (✓ / X)
+            td.appendChild(document.createElement('br'));
+            const apprLabel = document.createElement('span');
+            apprLabel.className = 'approv-label';
+            apprLabel.textContent = 'App:';
+            const apprSel = document.createElement('select');
+            apprSel.className = 'approv-select';
+            apprSel.dataset.dipIndex = idx;
+            apprSel.dataset.day = d;
+            // solo il responsabile può modificare; gli altri vedono solo
+            apprSel.disabled = editingDisabled || currentUser.role !== 'responsabile';
+
+            const apprOptions = [
+              { val: '', text: '' },
+              { val: 'ok', text: '✓' },
+              { val: 'no', text: 'X' }
+            ];
+            apprOptions.forEach(o => {
+              const opt = document.createElement('option');
+              opt.value = o.val;
+              opt.textContent = o.text;
+              apprSel.appendChild(opt);
+            });
+
+            apprSel.addEventListener('change', () => {
+              updateSummaries();
+              updateDashboard();
+              applyPerDayLocking();
+            });
+
+            td.appendChild(apprLabel);
+            td.appendChild(apprSel);
+          }
+
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      });
+
+      table.appendChild(tbody);
+
+      updateSummaries();
+    }
+
+    function toIsoDate(year, month, day) {
+      const m = String(month).padStart(2, '0');
+      const d = String(day).padStart(2, '0');
+      return `${year}-${m}-${d}`;
+    }
+
+    // RACCOLTA E CARICAMENTO DATI
+    function collectDataFromTable() {
+      const data = {};
+      dipendenti.forEach((nome, idx) => {
+        data[idx] = {};
+      });
+
+      const selects = table.querySelectorAll('select.presenza-select');
+      const apprSelects = table.querySelectorAll('select.approv-select');
+
+      selects.forEach(sel => {
+        const dipIndex = sel.dataset.dipIndex;
+        const day = sel.dataset.day;
+        const turno = sel.dataset.turno; // 'M' o 'P'
+        if (!data[dipIndex][day]) {
+          data[dipIndex][day] = { mattina: '', pomeriggio: '', approv: '' };
+        }
+        if (turno === 'M') {
+          data[dipIndex][day].mattina = sel.value;
+        } else if (turno === 'P') {
+          data[dipIndex][day].pomeriggio = sel.value;
+        }
+      });
+
+      apprSelects.forEach(sel => {
+        const dipIndex = sel.dataset.dipIndex;
+        const day = sel.dataset.day;
+        if (!data[dipIndex][day]) {
+          data[dipIndex][day] = { mattina: '', pomeriggio: '', approv: '' };
+        }
+        data[dipIndex][day].approv = sel.value; // '', 'ok', 'no'
+      });
+
+      return {
+        dipendenti,
+        presenze: data
+      };
+    }
+
+    function loadData() {
+      if (!currentUser) return;
+
+      const key = getStorageKeyPresenze();
+      const raw = localStorage.getItem(key);
+      if (!raw) {
+        updateSummaries();
+        updateDashboard();
+        applyPerDayLocking();
+        return;
+      }
+
+      let stored;
+      try {
+        stored = JSON.parse(raw);
+      } catch (e) {
+        console.error('Errore nel parsing dei dati salvati', e);
+        updateSummaries();
+        updateDashboard();
+        applyPerDayLocking();
+        return;
+      }
+      if (!stored || !stored.presenze) {
+        updateSummaries();
+        updateDashboard();
+        applyPerDayLocking();
+        return;
+      }
+
+      const presenze = stored.presenze;
+      const selects = table.querySelectorAll('select.presenza-select');
+      const apprSelects = table.querySelectorAll('select.approv-select');
+
+      const selMap = {};
+      selects.forEach(sel => {
+        const dipIndex = sel.dataset.dipIndex;
+        const day = sel.dataset.day;
+        const turno = sel.dataset.turno;
+        const keySel = dipIndex + '_' + day + '_' + turno;
+        selMap[keySel] = sel;
+      });
+
+      const apprMap = {};
+      apprSelects.forEach(sel => {
+        const dipIndex = sel.dataset.dipIndex;
+        const day = sel.dataset.day;
+        const keyAppr = dipIndex + '_' + day;
+        apprMap[keyAppr] = sel;
+      });
+
+      Object.keys(presenze).forEach(dipIndex => {
+        const perDip = presenze[dipIndex];
+        Object.keys(perDip).forEach(day => {
+          const info = perDip[day];
+          if (info === undefined || info === null) return;
+
+          let mattina = '';
+          let pomeriggio = '';
+          let approv = '';
+
+          if (typeof info === 'string') {
+            mattina = info;
+            pomeriggio = info;
+          } else if (typeof info === 'object') {
+            if ('mattina' in info || 'pomeriggio' in info || 'approv' in info) {
+              mattina = info.mattina || '';
+              pomeriggio = info.pomeriggio || '';
+              approv = info.approv || '';
+            } else if ('stato' in info) {
+              const st = info.stato || '';
+              const fascia = info.fascia || '';
+              if (fascia === 'Mattina') {
+                mattina = st;
+              } else if (fascia === 'Pomeriggio') {
+                pomeriggio = st;
+              } else {
+                mattina = st;
+                pomeriggio = st;
+              }
+            }
+          }
+
+          const kM = dipIndex + '_' + day + '_M';
+          const kP = dipIndex + '_' + day + '_P';
+          if (selMap[kM]) selMap[kM].value = mattina;
+          if (selMap[kP]) selMap[kP].value = pomeriggio;
+
+          const kA = dipIndex + '_' + day;
+          if (apprMap[kA]) apprMap[kA].value = approv;
+        });
+      });
+
+      updateSummaries();
+      updateDashboard();
+      applyPerDayLocking();
+    }
+
+    // FUNZIONE: approva tutto il mese per un dipendente
+    function approvaMeseDipendente(dipIndex) {
+      if (!currentUser || currentUser.role !== 'responsabile') return;
+      if (isEditingDisabledForCurrentUser()) {
+        alert('Mese approvato: modifiche non consentite.');
+        return;
+      }
+      const apprSelects = document.querySelectorAll('select.approv-select');
+      apprSelects.forEach(sel => {
+        if (parseInt(sel.dataset.dipIndex, 10) === dipIndex) {
+          sel.value = 'ok'; // segna tutto il mese come approvato (✓)
+        }
+      });
+      updateSummaries();
+      updateDashboard();
+      applyPerDayLocking();
+    }
+
+    // BLOCCO GIORNATE PER DIPENDENTE QUANDO C'E' ✓
+    function applyPerDayLocking() {
+      if (!currentUser || currentUser.role !== 'dipendente') return;
+
+      const stato = getStatoMese();
+      const bloccoMese = (stato === STATO_APPROVATO);
+
+      const presenzaSelects = table.querySelectorAll('select.presenza-select');
+      const apprSelects = table.querySelectorAll('select.approv-select');
+
+      // se il mese è approvato, tutto bloccato per sicurezza
+      if (bloccoMese) {
+        presenzaSelects.forEach(sel => {
+          if (parseInt(sel.dataset.dipIndex, 10) === currentUser.dipIndex) {
+            sel.disabled = true;
+          }
+        });
+        return;
+      }
+
+      // di base abilito tutto per il dipendente corrente
+      presenzaSelects.forEach(sel => {
+        if (parseInt(sel.dataset.dipIndex, 10) === currentUser.dipIndex) {
+          sel.disabled = false;
+        }
+      });
+
+      // individuo i giorni con approvazione "ok" (✓)
+      const giorniBloccati = new Set();
+      apprSelects.forEach(sel => {
+        if (parseInt(sel.dataset.dipIndex, 10) === currentUser.dipIndex && sel.value === 'ok') {
+          giorniBloccati.add(sel.dataset.day);
+        }
+      });
+
+      // blocco solo le mezze giornate dei giorni approvati
+      presenzaSelects.forEach(sel => {
+        const dipIndex = parseInt(sel.dataset.dipIndex, 10);
+        const day = sel.dataset.day;
+        if (dipIndex === currentUser.dipIndex && giorniBloccati.has(day)) {
+          sel.disabled = true;
+        }
+      });
+    }
+
+    // RIEPILOGHI + DASHBOARD
+    function updateSummaries() {
+      if (!currentUser) return;
+
+      const riepilogoDipDiv = document.getElementById('riepilogoDipendenti');
+      const riepilogoRespDiv = document.getElementById('riepilogoResponsabile');
+      if (!riepilogoDipDiv || !riepilogoRespDiv) return;
+
+      const m = parseInt(monthSelect.value, 10);
+      const y = parseInt(yearInput.value, 10);
+      if (isNaN(y) || isNaN(m)) return;
+
+      const days = getDaysInMonth(m, y);
+
+      const perDip = {};
+      const perDay = {};
+      const approvPerDip = {};
+      const thresholdUfficio = 2; // soglia "giorno critico"
+
+      const presenzaSelects = table.querySelectorAll('select.presenza-select');
+      const approvSelects = table.querySelectorAll('select.approv-select');
+
+      const indiciPresenti = new Set();
+      presenzaSelects.forEach(sel => {
+        const dipIndex = sel.dataset.dipIndex;
+        indiciPresenti.add(dipIndex);
+      });
+      indiciPresenti.forEach(dipIndex => {
+        const idx = parseInt(dipIndex, 10);
+        perDip[idx] = { nome: dipendenti[idx] || ("Dipendente " + idx), Ufficio: 0, Smart: 0, Ferie: 0 };
+        approvPerDip[idx] = { ok: 0, no: 0 };
+      });
+
+      if (currentUser.role === 'responsabile') {
+        for (let d = 1; d <= days; d++) {
+          perDay[d] = { Ufficio: 0, Smart: 0, Ferie: 0, critic: false };
+        }
+      }
+
+      presenzaSelects.forEach(sel => {
+        const val = sel.value;
+        if (!val) return;
+        const dipIndex = parseInt(sel.dataset.dipIndex, 10);
+        const day = parseInt(sel.dataset.day, 10);
+        if (!perDip[dipIndex]) return;
+
+        if (val === 'Ufficio' || val === 'Smart' || val === 'Ferie') {
+          perDip[dipIndex][val] += 0.5; // mezza giornata
+          if (currentUser.role === 'responsabile' && perDay[day]) {
+            perDay[day][val] += 0.5;
+          }
+        }
+      });
+
+      approvSelects.forEach(sel => {
+        const dipIndex = parseInt(sel.dataset.dipIndex, 10);
+        const val = sel.value; // '', 'ok', 'no'
+        if (!approvPerDip[dipIndex]) return;
+        if (val === 'ok') approvPerDip[dipIndex].ok++;
+        if (val === 'no') approvPerDip[dipIndex].no++;
+      });
+
+      if (currentUser.role === 'responsabile') {
+        for (let d = 1; d <= days; d++) {
+          const r = perDay[d];
+          if (r.Ufficio < thresholdUfficio) {
+            r.critic = true;
+          }
+        }
+      }
+
+      function fmt(n) {
+        return Number.isInteger(n) ? n : n.toFixed(1);
+      }
+
+      let htmlDip = '<h2>Riepilogo presenze (mezze giornate)</h2>';
+      if (currentUser.role === 'responsabile') {
+        htmlDip += '<table><thead><tr><th>Dipendente</th><th>Ufficio</th><th>Smart</th><th>Ferie</th><th>Approv. mese</th><th>Azione</th></tr></thead><tbody>';
+        Object.keys(perDip).forEach(k => {
+          const idx = parseInt(k, 10);
+          const r = perDip[idx];
+          const appr = approvPerDip[idx] || { ok: 0, no: 0 };
+          let siglaMese = '';
+          if (appr.no > 0) siglaMese = 'X';
+          else if (appr.ok > 0) siglaMese = '✓';
+          htmlDip += `<tr>
+            <td>${r.nome}</td>
+            <td>${fmt(r.Ufficio)}</td>
+            <td>${fmt(r.Smart)}</td>
+            <td>${fmt(r.Ferie)}</td>
+            <td>${siglaMese}</td>
+            <td><button class="btn-approva-mese" onclick="approvaMeseDipendente(${idx})">✓ tutto mese</button></td>
+          </tr>`;
+        });
+        htmlDip += '</tbody></table>';
+      } else {
+        htmlDip += '<table><thead><tr><th>Dipendente</th><th>Ufficio</th><th>Smart</th><th>Ferie</th><th>Approv. mese</th></tr></thead><tbody>';
+        Object.keys(perDip).forEach(k => {
+          const idx = parseInt(k, 10);
+          const r = perDip[idx];
+          const appr = approvPerDip[idx] || { ok: 0, no: 0 };
+          let siglaMese = '';
+          if (appr.no > 0) siglaMese = 'X';
+          else if (appr.ok > 0) siglaMese = '✓';
+          htmlDip += `<tr>
+            <td>${r.nome}</td>
+            <td>${fmt(r.Ufficio)}</td>
+            <td>${fmt(r.Smart)}</td>
+            <td>${fmt(r.Ferie)}</td>
+            <td>${siglaMese}</td>
+          </tr>`;
+        });
+        htmlDip += '</tbody></table>';
+      }
+      riepilogoDipDiv.innerHTML = htmlDip;
+
+window._ultimoPerDip = perDip;
+      window._ultimoPerDay = perDay;
+      window._ultimoThresholdUfficio = thresholdUfficio;
+      window._ultimoApprovPerDip = approvPerDip;
+    }
+
+    function updateDashboard() {
+      if (!currentUser) return;
+      const perDip = window._ultimoPerDip || {};
+      const perDay = window._ultimoPerDay || {};
+      const thresholdUfficio = window._ultimoThresholdUfficio || 2;
+      const approvPerDip = window._ultimoApprovPerDip || {};
+
+      const m = parseInt(monthSelect.value, 10);
+      const y = parseInt(yearInput.value, 10);
+      if (isNaN(y) || isNaN(m)) {
+        dashboardDiv.innerHTML = '';
+        return;
+      }
+
+      const nomeMesi = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+      const meseLabel = nomeMesi[m] + ' ' + y;
+      const stato = getStatoMese();
+
+      function fmt(n) {
+        return Number.isInteger(n) ? n : n.toFixed(1);
+      }
+
+      if (currentUser.role === 'responsabile') {
+        const dipKeys = Object.keys(perDip);
+        let totUfficio = 0, totSmart = 0, totFerie = 0;
+        let totOk = 0, totNo = 0;
+        dipKeys.forEach(k => {
+          totUfficio += perDip[k].Ufficio;
+          totSmart += perDip[k].Smart;
+          totFerie += perDip[k].Ferie;
+          const appr = approvPerDip[k] || { ok: 0, no: 0 };
+          totOk += appr.ok;
+          totNo += appr.no;
+        });
+
+        let giorniCritici = 0;
+        Object.keys(perDay).forEach(d => {
+          if (perDay[d].critic) giorniCritici++;
+        });
+
+        dashboardDiv.innerHTML = `
+          <strong>Dashboard responsabile – ${meseLabel}</strong><br>
+          Stato mese: <span class="${stato === STATO_APPROVATO ? 'stato-approvato' : 'stato-compilazione'}">
+            ${stato === STATO_APPROVATO ? 'APPROVATO' : 'IN COMPILAZIONE'}
+          </span><br>
+          Dipendenti gestiti: ${dipKeys.length}<br>
+          Totale mezze giornate: Ufficio ${fmt(totUfficio)}, Smart ${fmt(totSmart)}, Ferie ${fmt(totFerie)}<br>
+          Approvazioni totali: ✓ ${totOk}, X ${totNo}<br>
+          Giorni critici (meno di ${thresholdUfficio} mezze giornate di Ufficio): ${giorniCritici}
+        `;
+      } else if (currentUser.role === 'dipendente') {
+        const idx = currentUser.dipIndex;
+        const r = perDip[idx] || { Ufficio: 0, Smart: 0, Ferie: 0 };
+        const appr = approvPerDip[idx] || { ok: 0, no: 0 };
+        dashboardDiv.innerHTML = `
+          <strong>Dashboard dipendente – ${meseLabel}</strong><br>
+          Stato mese: <span class="${stato === STATO_APPROVATO ? 'stato-approvato' : 'stato-compilazione'}">
+            ${stato === STATO_APPROVATO ? 'APPROVATO' : 'IN COMPILAZIONE'}
+          </span><br>
+          Mezze giornate in Ufficio: ${fmt(r.Ufficio)}<br>
+          Mezze giornate in Smart: ${fmt(r.Smart)}<br>
+          Mezze giornate di Ferie: ${fmt(r.Ferie)}<br>
+          Approvazioni sul mese: ✓ ${appr.ok}, X ${appr.no}
+        `;
+      }
+    }
+
+    // STORICO DIPENDENTE
+    function generaStoricoDipendente(dipIndex) {
+      const nome = dipendenti[dipIndex] || ("Dipendente " + dipIndex);
+      const rows = [];
+
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key.startsWith('presenze_')) continue;
+        const parts = key.split('_');
+        if (parts.length !== 3) continue;
+        const year = parseInt(parts[1], 10);
+        const month = parseInt(parts[2], 10);
+
+        let stored;
+        try {
+          stored = JSON.parse(localStorage.getItem(key));
+        } catch (e) {
+          continue;
+        }
+        if (!stored || !stored.presenze) continue;
+        const infoDip = stored.presenze[dipIndex];
+        if (!infoDip) continue;
+
+        let uff = 0, sma = 0, fer = 0;
+        Object.keys(infoDip).forEach(day => {
+          const val = infoDip[day];
+          if (typeof val === 'string') {
+            if (val === 'Ufficio') uff += 1;
+            if (val === 'Smart') sma += 1;
+            if (val === 'Ferie') fer += 1;
+          } else if (typeof val === 'object' && val !== null) {
+            if ('mattina' in val || 'pomeriggio' in val) {
+              if (val.mattina === 'Ufficio') uff += 0.5;
+              if (val.mattina === 'Smart') sma += 0.5;
+              if (val.mattina === 'Ferie') fer += 0.5;
+              if (val.pomeriggio === 'Ufficio') uff += 0.5;
+              if (val.pomeriggio === 'Smart') sma += 0.5;
+              if (val.pomeriggio === 'Ferie') fer += 0.5;
+            } else if ('stato' in val) {
+              const st = val.stato;
+              const fascia = val.fascia || '';
+              if (st === 'Ufficio') {
+                if (fascia) uff += 0.5;
+                else uff += 1;
+              }
+              if (st === 'Smart') {
+                if (fascia) sma += 0.5;
+                else sma += 1;
+              }
+              if (st === 'Ferie') {
+                if (fascia) fer += 0.5;
+                else fer += 1;
+              }
+            }
+          }
+        });
+
+        if (uff === 0 && sma === 0 && fer === 0) {
+          return;
+        }
+
+        rows.push({ year, month, Ufficio: uff, Smart: sma, Ferie: fer });
+      }
+
+      rows.sort((a, b) => {
+        if (a.year !== b.year) return a.year - b.year;
+        return a.month - b.month;
+      });
+
+      if (rows.length === 0) {
+        storicoTableDiv.innerHTML = `<p>Nessun dato storico per ${nome}.</p>`;
+        return;
+      }
+
+      const nomeMesi = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+
+      function fmt(n) {
+        return Number.isInteger(n) ? n : n.toFixed(1);
+      }
+
+      let html = `<h3>Storico di ${nome} (mezze giornate)</h3>`;
+      html += '<table><thead><tr><th>Anno</th><th>Mese</th><th>Ufficio</th><th>Smart</th><th>Ferie</th></tr></thead><tbody>';
+      rows.forEach(r => {
+        html += `<tr><td>${r.year}</td><td>${nomeMesi[r.month - 1] || r.month}</td><td>${fmt(r.Ufficio)}</td><td>${fmt(r.Smart)}</td><td>${fmt(r.Ferie)}</td></tr>`;
+      });
+      html += '</tbody></table>';
+      storicoTableDiv.innerHTML = html;
+    }
+  </script>
+</body>
+</html>
